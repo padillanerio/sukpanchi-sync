@@ -1,0 +1,40 @@
+name: keepalive
+
+# GitHub desactiva los workflows programados de un repo público tras 60 días
+# sin commits. Este workflow corre una vez al mes y, si el último commit tiene
+# más de 25 días, hace un commit vacío para que el contador vuelva a cero.
+
+on:
+  schedule:
+    - cron: "0 12 1 * *"   # día 1 de cada mes, 12:00 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Hacer el commit aunque haya actividad reciente (prueba)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Commit vacío si hace falta
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          last=$(git log -1 --format=%ct)
+          age_days=$(( ( $(date +%s) - last ) / 86400 ))
+          echo "Último commit hace ${age_days} días"
+          if [ "$age_days" -lt 25 ] && [ "$FORCE" != "true" ]; then
+            echo "Hay actividad reciente; no hace falta."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "keepalive: mantener activos los workflows programados"
+          git push
