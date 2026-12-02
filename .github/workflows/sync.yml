@@ -1,0 +1,38 @@
+name: sync-dropbox-to-sheets
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # GitHub puede retrasarlo unos minutos
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Sincronizar aunque no haya cambios"
+        type: boolean
+        default: false
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Sincronizar
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          DROPBOX_DB_PATH: ${{ secrets.DROPBOX_DB_PATH }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SYNC_TABLES: ${{ vars.SYNC_TABLES }}
+          SHEET_PREFIX: ${{ vars.SHEET_PREFIX }}
+        run: python -m sukpanchi_sync sync ${{ inputs.force && '--force' || '' }}
